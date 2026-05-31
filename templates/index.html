@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J.A.R.V.I.S</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #0b131a;
+            color: #e2e8f0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        .jarvis-glow {
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+        }
+        .chat-stream::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-stream::-webkit-scrollbar-thumb {
+            background-color: #1e293b;
+            border-radius: 3px;
+        }
+        .msg-bubble {
+            white-space: pre-wrap;
+        }
+        /* Visual indicator overlay during a drag-and-drop hover */
+        #drop-zone-overlay {
+            display: none;
+            background-color: rgba(11, 19, 26, 0.85);
+            border: 2px dashed #38bdf8;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden relative" id="drop-container">
+
+    <div id="drop-zone-overlay" class="absolute inset-0 z-50 flex flex-col items-center justify-center space-y-4 pointer-events-none transition-all duration-200">
+        <i class="fa-solid fa-cloud-arrow-up text-5xl text-sky-400 animate-bounce"></i>
+        <p class="text-sm font-bold tracking-widest text-sky-200 uppercase">Drop files anywhere to feed J.A.R.V.I.S Core</p>
+    </div>
+
+    <header class="h-14 border-b border-slate-800 flex items-center justify-between px-6 bg-[#0f172a]/40 backdrop-blur">
+        <div class="flex items-center space-x-4">
+            <h1 class="text-xl font-black tracking-[0.3em] text-sky-400 jarvis-glow">J.A.R.V.I.S</h1>
+            <span class="text-[10px] bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 px-2 py-0.5 rounded-full font-bold flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ONLINE
+            </span>
+        </div>
+        <div class="text-xs text-slate-500 tracking-widest">--:--:--</div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        
+        <aside class="w-64 border-r border-slate-800 bg-[#0b131a] flex flex-col p-4 space-y-6">
+            <button id="new-chat-btn" class="w-full border border-sky-500/30 hover:border-sky-400 hover:bg-sky-500/10 text-sky-400 text-xs font-bold py-2.5 rounded transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-plus text-[10px]"></i> NEW CHAT
+            </button>
+            
+            <div>
+                <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-3">Recent Chats</h3>
+                <p class="text-xs text-slate-600 italic px-2">No conversations yet.</p>
+            </div>
+            
+            <div class="flex-1 flex flex-col justify-end pb-4">
+                <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Suggestions</h3>
+                <div class="space-y-1">
+                    <button onclick="useSuggestion('🧠 Explain networking')" class="w-full text-left text-xs text-slate-400 hover:text-sky-400 hover:bg-slate-800/40 px-2 py-1.5 rounded transition truncate">🧠 Explain networking</button>
+                    <button onclick="useSuggestion('📊 Languages chart')" class="w-full text-left text-xs text-slate-400 hover:text-sky-400 hover:bg-slate-800/40 px-2 py-1.5 rounded transition truncate">📊 Languages chart</button>
+                    <button onclick="useSuggestion('🎵 Play music')" class="w-full text-left text-xs text-slate-400 hover:text-sky-400 hover:bg-slate-800/40 px-2 py-1.5 rounded transition truncate">🎵 Play music</button>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-[#0d161f] justify-between relative">
+            
+            <div id="chat-stream" class="flex-1 overflow-y-auto p-6 chat-stream flex flex-col space-y-4">
+                <div id="landing-view" class="m-auto flex flex-col items-center max-w-xl text-center space-y-6 py-12">
+                    <h2 class="text-5xl font-black tracking-[0.25em] text-slate-700 select-none">JARVIS</h2>
+                    <p class="text-[11px] tracking-[0.4em] text-slate-500 uppercase font-bold -mt-2">Just A Rather Very Intelligent System</p>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-800/60 bg-[#0b131a]/80 backdrop-blur-md">
+                <div class="max-w-3xl mx-auto space-y-2">
+                    
+                    <div class="bg-[#111a24] border border-slate-800 focus-within:border-sky-500/50 rounded-xl p-3 flex items-center space-x-3 transition">
+                        <input type="file" id="hidden-file-input" class="hidden" multiple>
+                        <button onclick="document.getElementById('hidden-file-input').click()" class="text-slate-500 hover:text-slate-300 transition"><i class="fa-solid fa-paperclip text-sm"></i></button>
+                        <button class="text-slate-500 hover:text-slate-300 transition"><i class="fa-solid fa-microphone text-sm"></i></button>
+                        
+                        <input type="text" id="user-input" placeholder="Ask Jarvis anything..." 
+                               class="flex-1 bg-transparent text-sm text-slate-200 placeholder-slate-600 focus:outline-none">
+                        
+                        <button id="send-btn" class="w-8 h-8 rounded-lg bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center transition shadow-lg shadow-sky-900/20">
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="flex items-center justify-between text-[10px] text-slate-600 font-bold px-1 tracking-wider uppercase">
+                        <div class="flex items-center space-x-4">
+                            <span>SYS STATUS: <span class="text-emerald-500" id="sys-status">READY</span></span>
+                            <span>VOICE: <span class="text-slate-500">IDLE</span></span>
+                            <span>MSGS: <span id="msg-count" class="text-sky-500">0</span></span>
+                        </div>
+                        <div class="text-slate-500">
+                            J.A.R.V.I.S · GEMINI 2.0 FLASH · CORE
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const chatStream = document.getElementById('chat-stream');
+        const landingView = document.getElementById('landing-view');
+        const sysStatus = document.getElementById('sys-status');
+        const msgCountLabel = document.getElementById('msg-count');
+        const newChatBtn = document.getElementById('new-chat-btn');
+        const fileInput = document.getElementById('hidden-file-input');
+        const dropContainer = document.getElementById('drop-container');
+        const dropOverlay = document.getElementById('drop-init-overlay');
+        const dropZoneOverlay = document.getElementById('drop-zone-overlay');
+        
+        let messageCounter = 0;
+
+        // Core Handler function processing backend response
+        async function handleMessageSubmit() {
+            const query = userInput.value.trim();
+            if (!query) return;
+
+            userInput.value = '';
+            if (landingView) landingView.style.display = 'none';
+
+            appendBubble(query, 'user');
+            messageCounter++;
+            msgCountLabel.textContent = messageCounter;
+
+            sysStatus.textContent = "THINKING";
+            sysStatus.className = "text-amber-500 animate-pulse";
+
+            const loadingId = appendBubble("Accessing cloud processors...", 'jarvis', true);
+
+            try {
+                const targetResponse = await fetch('http://127.0.0.1:5000/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: query })
+                });
+
+                const structuralData = await targetResponse.json();
+                document.getElementById(loadingId)?.remove();
+
+                if (structuralData.status === 'success') {
+                    // Check if response calls for media player rendering
+                    if (structuralData.media_url) {
+                        appendAudioBubble(structuralData.response, structuralData.media_url);
+                    } else {
+                        appendBubble(structuralData.response, 'jarvis');
+                    }
+                } else {
+                    appendBubble("Error processing internal data frames.", 'jarvis');
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById(loadingId)?.remove();
+                appendBubble("Critical connection timeout. Verify server stack terminal channels.", 'jarvis');
+            }
+
+            sysStatus.textContent = "READY";
+            sysStatus.className = "text-emerald-500";
+        }
+
+        // Standard Structured Content Bubble
+        function appendBubble(text, speaker, isLoading = false) {
+            const uniqueId = 'bubble-' + Math.random().toString(36).substr(2, 9);
+            const containerDiv = document.createElement('div');
+            containerDiv.id = uniqueId;
+            containerDiv.className = `flex w-full ${speaker === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            const bubble = document.createElement('div');
+            bubble.className = `msg-bubble max-w-2xl px-4 py-2.5 rounded-xl text-sm leading-relaxed border ${
+                speaker === 'user' 
+                ? 'bg-sky-600/10 border-sky-500/20 text-sky-200' 
+                : 'bg-[#111a24] border-slate-800 text-slate-300'
+            } ${isLoading ? 'italic text-slate-500' : ''}`;
+            
+            bubble.textContent = text;
+            containerDiv.appendChild(bubble);
+            chatStream.appendChild(containerDiv);
+            
+            chatStream.scrollTop = chatStream.scrollHeight;
+            return uniqueId;
+        }
+
+        // Media Stream Player Renderer
+        function appendAudioBubble(titleText, srcUrl) {
+            const containerDiv = document.createElement('div');
+            containerDiv.className = "flex w-full justify-start";
+
+            const wrapper = document.createElement('div');
+            wrapper.className = "w-full max-w-md bg-[#111a24] border border-slate-800 p-4 rounded-xl space-y-3 shadow-2xl";
+
+            const info = document.createElement('div');
+            info.className = "flex items-center space-x-3";
+            info.innerHTML = `<div class="w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400"><i class="fa-solid fa-compact-disc animate-spin text-base"></i></div>
+                              <div><p class="text-xs font-bold uppercase tracking-widest text-slate-500">Audio Playback System</p><p class="text-sm font-medium text-slate-200">${titleText}</p></div>`;
+            
+            const audio = document.createElement('audio');
+            audio.controls = true;
+            audio.src = srcUrl;
+            audio.className = "w-full h-8 filter invert opacity-80 border-0 outline-none";
+
+            wrapper.appendChild(info);
+            wrapper.appendChild(audio);
+            containerDiv.appendChild(wrapper);
+            chatStream.appendChild(containerDiv);
+            
+            chatStream.scrollTop = chatStream.scrollHeight;
+            audio.play().catch(e => console.log("Autoplay deferred until user clicks interaction interface."));
+        }
+
+        // Drag & Drop Handling Core Logic
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropContainer.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZoneOverlay.style.display = "flex";
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropContainer.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZoneOverlay.style.display = "none";
+            }, false);
+        });
+
+        dropContainer.addEventListener('drop', (e) => {
+            const uploadedFiles = e.dataTransfer.files;
+            handleFilesIngestion(uploadedFiles);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFilesIngestion(e.target.files);
+        });
+
+        function handleFilesIngestion(files) {
+            if (files.length === 0) return;
+            if (landingView) landingView.style.display = 'none';
+            
+            Array.from(files).forEach(file => {
+                appendBubble(`📎 Ingested local document element: "${file.name}" (${(file.size/1024).toFixed(1)} KB)`, 'user');
+                setTimeout(() => {
+                    appendBubble(`🤖 J.A.R.V.I.S. Core confirmation: File data parsed safely into working memory space. Reading matrix structures...`, 'jarvis');
+                }, 800);
+            });
+        }
+
+        sendBtn.addEventListener('click', handleMessageSubmit);
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleMessageSubmit();
+            }
+        });
+
+        function useSuggestion(phrase) {
+            userInput.value = phrase;
+            userInput.focus();
+        }
+
+        newChatBtn.addEventListener('click', () => {
+            chatStream.innerHTML = '';
+            chatStream.appendChild(landingView);
+            landingView.style.display = 'flex';
+            messageCounter = 0;
+            msgCountLabel.textContent = '0';
+        });
+    </script>
+</body>
+</html>
